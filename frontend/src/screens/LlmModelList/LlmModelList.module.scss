@@ -1,0 +1,215 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Open+Sans:wght@600;700&display=swap");
+
+// Generated from Figma: WAYDONE › "sidebar " (node 1:3769) — the LLM Model List panel.
+// Exact values come from the extracted JSON (design id "sidebar"). Values marked
+// ASSUMED were not exposed to a view-only account and were matched to the Figma screenshot.
+
+// ---- Design tokens (from the extracted JSON) ----
+$white: #ffffff;
+$primary: #2698eb;           // "Add LLM" stroke + text
+$heading: #3c3a3a;           // "LLM Model List", card titles
+$label: #777777;             // field labels, search placeholder
+$value: #121212;             // field values
+$success: #009828;           // "Completed"
+$card-border: #cccccc;
+$search-bg: #ecebf1;
+$inter: "Inter", system-ui, sans-serif;
+$open-sans: "Open Sans", system-ui, sans-serif;
+
+// "sidebar " 1134×836, fill #FFFFFF, radius 12. ASSUMED padding 21 (= (1134 − 1092) / 2).
+.panel {
+  box-sizing: border-box;
+  width: 1134px;
+  height: 836px;
+  padding: 21px;
+  border-radius: 12px;
+  background: $white;
+  font-family: $open-sans;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// "Frame 133869" 1092×48 — auto layout, horizontal
+.header {
+  width: 1092px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+// "LLM Model List" — Inter 600 24/22, #3C3A3A
+.title {
+  margin: 0;
+  font: 600 24px/22px $inter;
+  color: $heading;
+}
+
+// "Frame 133868" — auto layout, gap 20
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+// "Frame 133557" 348×48, fill #ECEBF1, radius 12, padding 10 24, gap 12
+.search {
+  width: 348px;
+  height: 48px;
+  padding: 10px 24px;
+  border-radius: 12px;
+  background: $search-bg;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: $label;
+}
+
+// "Search by LLM name" — Inter 400 16, #777777
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 400 16px/1 $inter;
+  color: $value;
+
+  &::placeholder {
+    color: $label;
+  }
+}
+
+// "Frame 133705" 149×48, stroke #2698EB 1, radius 12, padding 10 24, gap 8
+.addButton {
+  height: 48px;
+  padding: 10px 24px;
+  border: 1px solid $primary;
+  border-radius: 12px;
+  background: $white;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: $primary;
+  font: 600 16px/18px $inter; // "Add LLM"
+  cursor: pointer;
+
+  &:hover {
+    background: rgba($primary, 0.06);
+  }
+}
+
+// "Group 2883" 1092×650 — 3 × 2 cards of 348×313 → 24px gaps.
+// ASSUMED 40px between header and grid (from screenshot).
+.grid {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: repeat(3, 348px);
+  grid-auto-rows: 313px;
+  gap: 24px;
+}
+
+// Card 348×313 — fills #FFFFFF + tint, stroke #CCCCCC 1, radius 12.
+// ASSUMED: tint is a top→bottom gradient at ~40% (fill opacity not exposed).
+.card {
+  position: relative;
+  padding: 20px;
+  border: 1px solid $card-border;
+  border-radius: 12px;
+  background: linear-gradient(180deg, $white 0%, var(--tint) 100%);
+}
+
+// "Frame 133731" 307×51 — title + status, menu on the right
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+// Card title — Open Sans 700 20/22, #3C3A3A
+.cardTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 22px;
+  color: $heading;
+}
+
+// "(Default)" — Open Sans 700 12
+.defaultTag {
+  line-height: 1;
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: $heading;
+  opacity: 0.8;
+}
+
+// "Frame 133729" 96×24 — radius 24, padding 10; text Open Sans 700 14/16, #009828.
+// ASSUMED: background is #009828 at ~20% (fill opacity not exposed).
+.status {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-top: 5px;
+  padding: 0 10px;
+  border-radius: 24px;
+  background: rgba($success, 0.2);
+  color: $success;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+// "bi:three-dots" 24×24
+.menuButton {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $heading;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 6px;
+
+  &:hover {
+    background: rgba(#000, 0.06);
+  }
+}
+
+// Label/value pairs — groups of 48px. ASSUMED: 2 columns (value column starts at 211px), 20px row gap.
+.fields {
+  margin: 21px 0 0;
+  display: grid;
+  grid-template-columns: 211px 1fr;
+  row-gap: 20px;
+}
+
+.field {
+  margin: 0;
+  height: 48px;
+}
+
+// Label — Open Sans 600 14, #777777
+.fieldLabel {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 23px;
+  color: $label;
+}
+
+// Value — Open Sans 700 16/20, #121212
+.fieldValue {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  color: $value;
+  white-space: nowrap;
+}

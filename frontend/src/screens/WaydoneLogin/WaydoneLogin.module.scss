@@ -1,0 +1,266 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+
+// Generated from Figma: WAYDONE › "Log- In" (node 1:1598), design id waydone-1-1598.
+// Exact values come from the extracted JSON. Values marked ASSUMED were not
+// exposed to a view-only account and were matched against the Figma screenshot.
+
+// ---- Design tokens (from the extracted JSON) ----
+$white: #ffffff;
+$primary: #2698eb;          // "Log in" button
+$placeholder: #444444;      // input text
+$icon: #4d4d4d;             // eye icon
+$checkbox-border: #d9d9d9;
+$card-bg: rgba(#100607, 0.5); // #100607 — ASSUMED 50% opacity
+$pill: 50px;
+$field-width: 447px;
+$font: "Inter", system-ui, sans-serif;
+
+// "Log- In" 1440×1024 — gradient of #BA71FF, #FF48E4, #FF6D70, #FF7851, #FFD588, #FFFFFF (90%).
+// ASSUMED: direction and stop positions.
+.loginPage {
+  position: relative;
+  width: 1440px;
+  height: 1024px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-family: $font;
+  background: linear-gradient(
+    180deg,
+    rgba(#ba71ff, 0.9) 0%,
+    rgba(#ff48e4, 0.9) 22%,
+    rgba(#ff6d70, 0.9) 42%,
+    rgba(#ff7851, 0.9) 55%,
+    rgba(#ffd588, 0.9) 78%,
+    rgba(#ffffff, 0.9) 100%
+  );
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// Image "32237069_sl_…" 1440×1024 at 5% opacity. TODO: export the real image from Figma.
+.texture {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#000 1px, transparent 1px),
+    linear-gradient(90deg, #000 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+// "Frame 134316" 1223×866, radius 50
+.card {
+  position: relative;
+  width: 1223px;
+  height: 866px;
+  border-radius: $pill;
+  background: $card-bg;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// "Frame 134257" 1103×746 — illustration left, form right
+.content {
+  width: 1103px;
+  height: 746px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+// Image "freepik__3d-visualization…" 592×746, radius 16. TODO: export the real image.
+.illustration {
+  width: 592px;
+  height: 746px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #eef6ff 0%, #cfe3fb 55%, #b9cff5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5b6b8c;
+  font-size: 14px;
+  text-align: center;
+}
+
+// "Group 2676" 447×566
+.formColumn {
+  width: $field-width;
+  height: 566px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+// "Waydone.ai" — Inter 600 48/46
+.brand {
+  margin: 0;
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 46px;
+  color: $white;
+}
+
+// "Group 2675" 447×472 — ASSUMED vertical gaps 34 / 33 / 12 / 35
+.form {
+  height: 472px;
+  display: flex;
+  flex-direction: column;
+}
+
+.heading {
+  height: 74px;
+}
+
+// "Welcome back" — Inter 500 28/44
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 44px;
+  color: $white;
+}
+
+// "Sign in to continue…" — Inter 400 16/28
+.subtitle {
+  margin: -2px 0 0;
+  font-size: 16px;
+  line-height: 28px;
+  color: $white;
+}
+
+// "Group 2666" 447×102 — label + input
+.field {
+  height: 102px;
+  margin-top: 33px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.heading + .field {
+  margin-top: 34px;
+}
+
+// Label — Inter 500 20/22
+.label {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 22px;
+  color: $white;
+}
+
+// "Frame 133656" 447×60, radius 50, padding 10 24
+.inputWrap {
+  width: $field-width;
+  height: 60px;
+  padding: 10px 24px;
+  border-radius: $pill;
+  background: $white;
+  display: flex;
+  align-items: center;
+}
+
+// Inter 400 16/22, #444444
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 400 16px/22px $font;
+  color: $placeholder;
+
+  &::placeholder {
+    color: $placeholder;
+    opacity: 1;
+  }
+}
+
+// "Input-Icons" 32×32, padding 8
+.iconButton {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: $icon;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.options {
+  margin-top: 12px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+// "Group 2674" 126×20
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 16px;
+  color: $white;
+  cursor: pointer;
+}
+
+// "Rectangle 1279" 20×20, stroke #D9D9D9, radius 2
+.checkbox {
+  appearance: none;
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  border: 1px solid $checkbox-border;
+  border-radius: 2px;
+  background: $white;
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+
+  &:checked::after {
+    content: "✓";
+    color: $primary;
+    font-size: 14px;
+    line-height: 1;
+  }
+}
+
+// "Forgot Password ?" — Inter 400 14/22 (underline ASSUMED from screenshot)
+.forgot {
+  font-size: 14px;
+  line-height: 22px;
+  color: $white;
+  text-decoration: underline;
+}
+
+// "Frame 133656" 447×60 — #2698EB, radius 50, shadow #000 25% (offset ASSUMED 0 4 / blur 4)
+.submit {
+  margin-top: 35px;
+  width: $field-width;
+  height: 60px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: $pill;
+  background: $primary;
+  box-shadow: 0 4px 4px rgba(#000, 0.25);
+  color: $white;
+  font: 600 24px/22px $font;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.05);
+  }
+}

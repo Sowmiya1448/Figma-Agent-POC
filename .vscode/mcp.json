@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "figma-design-context": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/backend/dist/mcp/server.js"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "figma-design-context": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["backend/dist/mcp/server.js"]
+    }
+  }
+}

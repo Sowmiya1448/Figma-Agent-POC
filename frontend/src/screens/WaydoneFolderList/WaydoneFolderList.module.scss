@@ -1,0 +1,426 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Open+Sans:wght@400;600;700&display=swap");
+
+// Generated from Figma: WAYDONE › "sidebar " (node 1:1674), design id waydone-1-1674.
+// Exact values come from the extracted JSON. Values marked ASSUMED were not
+// exposed to a view-only account (x/y positions, fill opacity) and were inferred.
+
+// ---- Design tokens (from the extracted JSON) ----
+$white: #ffffff;
+$border: #cccccc;
+$text: #3c3a3a;
+$muted: #777777;
+$primary: #2698eb;
+$primary-soft: #c4e6ff;
+$primary-dark: #0b446e;
+$search-bg: #ecebf1;
+$warning: #ffa800;
+$warning-soft: #ffedcc;
+$success: #009828;
+$checkbox-shadow: rgba(#464f60, 0.16);
+$inter: "Inter", system-ui, sans-serif;
+$open-sans: "Open Sans", system-ui, sans-serif;
+
+// Frame "sidebar " 1134×836, radius 12, 1px #CCCCCC stroke, white.
+.page {
+  position: relative;
+  width: 1134px;
+  height: 836px;
+  padding: 21px; // ASSUMED: (1134 − 1092) / 2
+  display: flex;
+  flex-direction: column;
+  gap: 24px; // ASSUMED
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 12px;
+  font-family: $inter;
+  color: $text;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+// ---- Breadcrumb: "Frame 133746" (gap 8), Inter 600 14/16 ----
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: $text;
+
+  svg {
+    transform: rotate(-90deg); // ASSUMED: chevron points to the next crumb
+  }
+}
+
+.crumbActive {
+  color: $primary;
+}
+
+// ---- Toolbar: "Frame 133870" 1092×48 ----
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 1092px;
+  height: 48px;
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px; // ASSUMED: 193 − 56 − 121
+}
+
+// "Frame 133708" 56×30, radius 8, #C4E6FF; "24" Open Sans 700 16/22 #0B446E
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 8px;
+  background: $primary-soft;
+  color: $primary-dark;
+  font-family: $open-sans;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+// "Folder List" Open Sans 600 24/22
+.title {
+  margin: 0;
+  font-family: $open-sans;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 22px;
+  color: $text;
+  white-space: nowrap;
+}
+
+// "Frame 133868" gap 20
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+// "Frame 133557" 348×48, radius 12, #ECEBF1, padding 10/24, gap 12
+.search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 348px;
+  height: 48px;
+  padding: 10px 24px;
+  border-radius: 12px;
+  background: $search-bg;
+  color: $muted;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: $open-sans;
+  font-size: 16px;
+  line-height: 1;
+  color: $text;
+
+  &::placeholder {
+    color: $muted;
+  }
+}
+
+// "Frame 133552" 64×48, radius 12, white, 1px #777777, padding 6/24
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  padding: 6px 20px;
+  border: 1px solid $muted;
+  border-radius: 12px;
+  background: $white;
+  color: $muted;
+}
+
+// "Frame 133707" 136×48, radius 12, #2698EB, padding 10/24, gap 8; "Upload" Open Sans 600 16/18
+.uploadButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 10px 24px;
+  border: 1px solid $primary;
+  border-radius: 12px;
+  background: $primary;
+  color: $white;
+  font-family: $open-sans;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+// ---- Table ----
+// Columns: checkbox | Documents | Upload date | Status | Action. Widths ASSUMED (no x/y exposed).
+$columns: 40px 1.6fr 1fr 1fr 140px;
+
+.table {
+  width: 1092px;
+  display: flex;
+  flex-direction: column;
+}
+
+// "Frame 133706" 1092×62. Fill reported as #2698EB, but header text is #3C3A3A,
+// so the fill is ASSUMED to be a low-opacity tint.
+.headerRow {
+  display: grid;
+  grid-template-columns: $columns;
+  align-items: center;
+  column-gap: 16px;
+  height: 62px;
+  padding: 0 26px 0 18px;
+  border-radius: 8px 8px 0 0; // ASSUMED
+  background: rgba($primary, 0.12);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  color: $text;
+}
+
+// Row groups 1040×49 + "Line 52" 1px #CCCCCC
+.row {
+  display: grid;
+  grid-template-columns: $columns;
+  align-items: center;
+  column-gap: 16px;
+  height: 49px;
+  margin: 0 26px;
+  padding-left: 0;
+  border-bottom: 1px solid $border;
+  font-size: 16px;
+  line-height: 1;
+  color: $text;
+
+  & + & {
+    margin-top: 12px; // ASSUMED
+  }
+
+  .headerRow + & {
+    margin-top: 12px;
+  }
+}
+
+.cellText {
+  white-space: nowrap;
+}
+
+// Checkbox 16×16, radius 4, white, shadow #464F60 16% ("sd-button/default")
+.checkboxCell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.checkboxInput {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: $white;
+  box-shadow: 0 0 0 1px $checkbox-shadow, 0 1px 1px rgba(#000, 0.1); // ASSUMED offsets
+
+  svg {
+    opacity: 0;
+  }
+}
+
+.checkboxInput:checked + .checkbox {
+  background: $primary;
+  box-shadow: none;
+
+  svg {
+    opacity: 1;
+  }
+}
+
+.checkboxInput:focus-visible + .checkbox {
+  outline: 2px solid $primary;
+  outline-offset: 2px;
+}
+
+// "Group 2807": 36×36 #C4E6FF circle with 16×16 folder image + file name
+.docCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.folderBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: $primary-soft;
+}
+
+// Status pills: 84×24, radius 6, padding 0 10px, 12/16 600
+.status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.pending {
+  background: $warning-soft;
+  color: $warning;
+  font-family: $open-sans;
+}
+
+// Fill reported as #009828 with #009828 text → ASSUMED low-opacity tint.
+.completed {
+  background: rgba($success, 0.12);
+  color: $success;
+}
+
+// Action icons #777777: download 24, delete 20, dots 24; gap 12
+.actionCell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $muted;
+  border-radius: 4px;
+
+  &:hover {
+    color: $text;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
+}
+
+.moreWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+// ---- Tooltip: "Tooltip" 273 wide, shadow #000 12% ----
+// Placement ASSUMED: opens below the ⋯ button, right-aligned, arrow pointing up.
+.tooltip {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: -6px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  filter: drop-shadow(0 4px 12px rgba(#000, 0.12));
+}
+
+// "Tooltip-wrapper" 243×70, #FFEDCC, padding 4 4 8 4
+.tooltipBody {
+  order: 1;
+  width: 243px;
+  padding: 4px 4px 8px;
+  border-radius: 8px; // ASSUMED
+  background: $warning-soft;
+}
+
+// "Arrow" 14×8 #FFEDCC
+.tooltipArrow {
+  order: 0;
+  width: 0;
+  height: 0;
+  margin-right: 11px; // centre under the 24px ⋯ icon
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 8px solid $warning-soft;
+}
+
+// "Text" Open Sans 600, #FFA800, lh 14; wrapper padding 4
+.tooltipText {
+  margin: 0;
+  padding: 4px;
+  font-family: $open-sans;
+  font-size: 12px; // ASSUMED: size not exposed
+  font-weight: 600;
+  line-height: 14px;
+  color: $warning;
+}
+
+// "Frame 133711" 115×30, radius 4, #FFA800, gap 8, shadow #000 25%
+.refreshButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 115px;
+  height: 30px;
+  margin-left: 4px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: $warning;
+  color: $white;
+  box-shadow: 0 2px 4px rgba(#000, 0.25);
+  font-family: $open-sans;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}

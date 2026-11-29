@@ -1,0 +1,222 @@
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@300;700&family=Quicksand:wght@700&display=swap");
+
+// Generated from Figma node 5240:27627 (design id examflow-5240-27627).
+// Colours, sizes, radii, paddings and typography come from the extracted JSON.
+// Positions were not exposed (view-only access) — layout marked ASSUMED was inferred.
+
+// ---- Tokens ----
+$bg: #f4f3f6;
+$ink: #2a194f;
+$ink-2: #2a1a51;
+$muted: #594785;
+$brand: #583293;
+$cta: #9ef5ff;
+$pill-stroke: #e5deed;
+$cyan: #56d2ee;
+$lilac: #dec2ff;
+$lexend: "Lexend", system-ui, sans-serif;
+$quicksand: "Quicksand", system-ui, sans-serif;
+
+.page {
+  position: relative;
+  width: 1440px;
+  height: 719px;
+  overflow: hidden;
+  background: $bg;
+  box-shadow: 0 4px 24px rgba(#000, 0.25); // blur/offset ASSUMED
+  font-family: $lexend;
+  color: $ink;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// "Overlay+Blur" circles — blur radius and placement ASSUMED
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(160px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.glowCyan {
+  width: 844px;
+  height: 844px;
+  background: $cyan;
+  left: -420px;
+  bottom: -520px;
+}
+.glowLilac {
+  width: 703px;
+  height: 703px;
+  background: $lilac;
+  right: -200px;
+  top: -300px;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 80px 0 120px; // ASSUMED
+}
+
+// ---- Left column: "Frame 26953" 459px, vertical, gap 16 ----
+.intro {
+  width: 459px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 16px;
+  border: 1px solid $brand;
+  background: $brand;
+  color: #fff;
+  font: 700 14px/22px $lexend;
+}
+
+.heading {
+  margin: 0;
+  width: 100%;
+  font: 700 48px/1.4 $quicksand;
+  color: $ink;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px;
+  border-radius: 12px;
+  border: 1px solid $ink;
+  background: $cta;
+  color: $ink;
+  font: 700 16px/26px $quicksand;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba($ink, 0.05); // "elevation/5"
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba($ink, 0.12);
+  }
+  &:focus-visible {
+    outline: 2px solid $brand;
+    outline-offset: 2px;
+  }
+}
+
+.chevron {
+  width: 18px;
+  height: 24px;
+  object-fit: cover;
+}
+
+.link {
+  padding: 16px 24px 16px 0; // left padding dropped so it aligns with the column
+  margin: -12px 0 -16px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: $ink;
+  font: 700 14px/1 $lexend;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.caption {
+  margin: 0;
+  color: $muted;
+  font: 300 12px/1.4 $lexend;
+  letter-spacing: 0.4px;
+}
+
+// ---- Right column: "Frame 26950" 681×619 ----
+.visual {
+  position: relative;
+  width: 681px;
+  height: 619px;
+  flex-shrink: 0;
+}
+
+// Corner graphic "image 10" — pinned to the page's top-right corner
+.blob {
+  position: absolute;
+  z-index: 0;
+  width: 646px;
+  height: 694px;
+  right: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.mascot {
+  position: absolute;
+  width: 395px;
+  height: 593px;
+  left: 150px;
+  top: 20px; // ASSUMED
+  object-fit: contain;
+}
+
+// Feature pills: radius 38, stroke 1.59 #E5DEED, padding 12.69, gap 19
+.feature {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 12.69px 24px 12.69px 12.69px;
+  border-radius: 38px;
+  border: 1.59px solid $pill-stroke;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(#613498, 0.06);
+
+  img {
+    flex-shrink: 0;
+  }
+}
+
+.featureText {
+  margin: 0;
+  font: 700 22px/34.9px $lexend;
+  color: $ink-2;
+  white-space: nowrap;
+}
+
+// Pill positions ASSUMED (scattered around the mascot)
+.featMarking {
+  left: -10px;
+  top: 70px;
+}
+.featAdaptive {
+  right: -10px;
+  top: 150px;
+}
+.featPlan {
+  left: -40px;
+  top: 360px;
+}
+.featResources {
+  right: 30px;
+  bottom: 40px;
+}

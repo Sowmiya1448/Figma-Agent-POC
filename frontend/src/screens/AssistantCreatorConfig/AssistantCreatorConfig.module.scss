@@ -1,0 +1,696 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@400;600&family=Open+Sans:wght@600&family=Roboto:wght@400&display=swap");
+
+// Generated from Figma: WAYDONE › "sidebar " (node 1:3496), design id sidebar.
+// Exact values come from the extracted JSON. Values marked ASSUMED were not
+// exposed to a view-only account (x/y positions, padding, shadow offsets) and were inferred.
+
+// ---- Design tokens (from the extracted JSON) ----
+$white: #ffffff;
+$border: #cccccc;
+$text: #3c3a3a;
+$placeholder: #5c5c5c;
+$muted: #777777;
+$primary: #2698eb;
+$field-bg: #ecebf1;
+$editor-text: #334155;
+$editor-icon: #667085;
+$editor-divider: #eaecf0;
+$inter: "Inter", system-ui, sans-serif;
+
+// Frame "sidebar " 1134×836, radius 12, white.
+.page {
+  width: 1134px;
+  height: 836px;
+  padding: 23px; // ASSUMED: (1134 − 1088) / 2
+  display: flex;
+  flex-direction: column;
+  gap: 31px; // ASSUMED: fills 836 − 711 card − 48 header − 2×23
+  background: $white;
+  border-radius: 12px;
+  font-family: $inter;
+  color: $text;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  :where(button, input, select) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(button) {
+    cursor: pointer;
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+
+  :where(h1, h2, h3, p) {
+    margin: 0;
+  }
+}
+
+// Exported Figma assets (./assets) render at the node's exact size.
+.asset {
+  display: block;
+  flex: none;
+  user-select: none;
+}
+
+// ---- Header ----
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+}
+
+// Text 24 / 600 / 22
+.title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+%button-base {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px; // ASSUMED: 205 hug − 24 icon − 8 gap − 125 text = 48 → 24/side
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+// "Component 20": 1px #2698EB stroke, text #2698EB
+.outlineButton {
+  @extend %button-base;
+  padding: 0 23px;
+  border: 1px solid $primary !important;
+  color: $primary !important;
+}
+
+// ---- Card "Frame 133715" 1088×711 ----
+.card {
+  height: 711px;
+  padding: 18px; // ASSUMED: (1088 − 1052) / 2
+  display: flex;
+  flex-direction: column;
+  gap: 24px; // ASSUMED
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: $white;
+}
+
+// "Assistant Settings" Inter 700 20/22 + Profile Add icon (white stroke)
+.cardHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 22px;
+  }
+}
+
+// ASSUMED: the icon is stroked white, so it must sit on a coloured chip that
+// was not exposed in the extraction. Primary blue chip.
+.headingIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: $primary;
+  color: $white;
+}
+
+// Column widths: Figma groups are 432 + 596 (gap 24 = 1052), but the colour panel's
+// children (453 + 215, 120 + 24 + 440) overflow 596. Rebalanced to 400 + 628 so nothing clips.
+.columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 400px 628px;
+  gap: 24px;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+// Label (Inter 600 16/22) above a control, gap 12 (82.2 = 22 + 12 + 48)
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+// "Frame 133655": 48 tall, #ECEBF1, radius 12, text Inter 400 14/22 #5C5C5C
+.input,
+.inputBox {
+  height: 48px;
+  width: 100%;
+  padding: 0 16px; // ASSUMED
+  border: 0;
+  border-radius: 12px;
+  background: $field-bg;
+  font-size: 14px;
+  line-height: 22px;
+  color: $placeholder;
+  outline: none;
+
+  &::placeholder {
+    color: $placeholder;
+  }
+
+  &:focus,
+  &:focus-within {
+    box-shadow: 0 0 0 2px rgba($primary, 0.35);
+  }
+}
+
+.inputBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 8px;
+  color: $placeholder;
+}
+
+.pairRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+// Logo colour: 16×16 #000 square r2 + text, gap 6; colour wheel 44×44
+.colorValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.colorSquare {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  background: #000000;
+}
+
+// 8 ellipses (#59FFF1 #496CDF #A697FF #8317AE #E8245B #F94949 #F3EC2F #A7CF38) around a white dot
+.colorWheel {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: conic-gradient(#59fff1, #496cdf, #a697ff, #8317ae, #e8245b, #f94949, #f3ec2f, #a7cf38, #59fff1);
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 20.74px;
+    height: 20.74px;
+    border-radius: 50%;
+    background: $white;
+  }
+}
+
+.select {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+  color: $placeholder !important;
+}
+
+// ---- Grey panel (#ECEBF1 r12, 12 padding) ----
+.panel {
+  padding: 12px;
+  border-radius: 12px;
+  background: $field-bg;
+}
+
+// "Upload Field" 408×225 white r10 (here 376 wide)
+.uploadField {
+  position: relative;
+  height: 225px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: $white;
+}
+
+// "Frame 133993" 160×160, 1px #CCC, radius 100
+.logoPreview {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  display: grid;
+  place-items: center;
+  border: 1px solid $border;
+  border-radius: 100px;
+  transition: border-radius 0.15s;
+
+  &[data-shape="square"] {
+    border-radius: 24px;
+  }
+}
+
+// "Simplification" 24×24 white circle (exported SVG includes the × glyph)
+.removeLogo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: $white;
+  box-shadow: 0 1px 4px rgba(#000, 0.15); // ASSUMED
+}
+
+// "Frame 133996": two 40×40 options, gap 13
+.shapePicker {
+  position: absolute;
+  right: 12px; // ASSUMED placement
+  bottom: 12px;
+  display: flex;
+  gap: 13px;
+}
+
+.shapeOption {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
+  background: $field-bg;
+  border: 1px solid transparent !important;
+
+  &[aria-checked="true"] {
+    background: #d8e3f0;
+    border-color: $primary !important;
+    box-shadow: 0 2px 6px rgba(#000, 0.15); // ASSUMED offsets, colour 15% black
+  }
+}
+
+.shapeCircle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: $white;
+  box-shadow: 0 2px 4px rgba(#000, 0.15);
+}
+
+.shapeSquare {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: #999999;
+}
+
+// ---- Welcome message ----
+.welcomePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 154px;
+}
+
+// "Text Editor Controls" 484×40, white r6, gap 8
+.toolbar {
+  align-self: flex-start;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px; // ASSUMED
+  border-radius: 6px;
+  background: $white;
+}
+
+.dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px !important;
+  line-height: 16px;
+  color: $editor-text !important;
+
+  svg {
+    color: #98a2b3;
+  }
+}
+
+.roboto {
+  font-family: "Roboto", system-ui, sans-serif !important;
+}
+
+.divider {
+  width: 1px;
+  height: 40px;
+  background: $editor-divider;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  color: $editor-icon !important;
+
+  &:hover {
+    background: $field-bg !important;
+  }
+}
+
+.textColor {
+  width: 16px;
+  height: 16px;
+  border-radius: 1000px;
+  background: $editor-text;
+}
+
+.messageBody {
+  flex: 1;
+  padding: 0 4px;
+  color: $placeholder;
+  outline: none;
+}
+
+// "Welcome to Xyloite" Inter 600 20/22
+.messageTitle {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+// Inter 700 14/22
+.messageText {
+  margin-top: 6px !important;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+// ---- Colour appearance (#ECEBF1, gap 24) ----
+.appearancePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.appearanceRow {
+  display: flex;
+  gap: 12px;
+}
+
+.whiteCard {
+  padding: 12px;
+  border-radius: 12px;
+  background: $white;
+}
+
+.colorsCard {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tabsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tabs {
+  display: flex;
+  gap: 12px;
+}
+
+// Tab 30 tall r6, Montserrat 14/16; active #2698EB / 600 / white
+.tab {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-family: "Montserrat", system-ui, sans-serif !important;
+  font-size: 14px !important;
+  line-height: 16px;
+  color: $text !important;
+
+  &[aria-selected="true"] {
+    background: $primary;
+    color: $white !important;
+    font-weight: 600;
+  }
+}
+
+// "Line 78" 1px #CCC
+.rule {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid $border;
+}
+
+.chips {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.colorChip {
+  display: flex;
+  align-items: center;
+  gap: 6px; // Figma 8, tightened to fit
+  white-space: nowrap;
+}
+
+// 30×30 r8, drop shadow 25% black (offsets ASSUMED)
+.chipSwatch {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(#000, 0.25);
+}
+
+.chipText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+// Inter 600 14/16
+.chipName {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+// Inter 400 10/12 #777
+.chipHex {
+  font-size: 10px;
+  line-height: 12px;
+  color: $muted;
+}
+
+// "Frame 133984" (fixed 104 tall), content 164 wide
+.themeCard {
+  flex: none;
+  width: 188px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+// "Theme toggle" 164×36, #ECEBF1, radius 40, 2px inset
+.themeToggle {
+  display: flex;
+  padding: 2px;
+  border-radius: 40px;
+  background: $field-bg;
+}
+
+// 80×32 pill r999, Inter 600 14/20
+.themeOption {
+  flex: 1;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 999px;
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 20px;
+  color: $text !important;
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  &[aria-checked="true"] {
+    background: $primary !important;
+    color: $white !important;
+  }
+}
+
+.checkboxRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 12px;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  input:focus-visible + .checkbox {
+    box-shadow: 0 0 0 2px rgba($primary, 0.35);
+  }
+}
+
+// 16×16, #2698EB fill + 1.5 stroke, radius 4
+.checkbox {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid $primary;
+  background: $white;
+
+  &:has(svg) {
+    background: $primary;
+  }
+}
+
+.presetRow {
+  display: flex;
+  gap: 24px;
+}
+
+// "Frame 133783" 120×97, gap 10; "Custom" Open Sans 600 14/14
+.customCard {
+  width: 120px;
+  height: 97px;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: $white !important;
+  font-family: "Open Sans", system-ui, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+// Two 48px #777 circles with #CCC stroke, overlapping
+.customBubbles {
+  position: relative;
+  width: 58px;
+  height: 48px;
+
+  span {
+    position: absolute;
+    top: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: $muted;
+    border: 1px solid $border;
+  }
+
+  span:first-child {
+    left: 0;
+    opacity: 0.5;
+  }
+
+  span:last-child {
+    left: 10px;
+  }
+}
+
+.presets {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+// Rectangle 92×83 r6 (#ECEBF1, selected #2698EB) behind a 60px gradient dot on a white ring
+.preset {
+  display: grid !important;
+  place-items: center;
+  width: 92px;
+  height: 83px;
+  border-radius: 6px;
+  background: $white !important; // ASSUMED: #ECEBF1 would vanish on the #ECEBF1 panel
+  transition: background 0.15s;
+
+  &[aria-checked="true"] {
+    background: $primary !important;
+  }
+}
+
+.presetDot {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid $white; // white "Ellipse 479" behind the gradient
+}
+
+// ---- Footer actions ----
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px; // ASSUMED
+}
+
+// "Frame 133717" 219×48: 1px #CCC, text/icon #777
+.secondaryButton {
+  @extend %button-base;
+  border: 1px solid $border !important;
+  color: $muted !important;
+}
+
+// "Frame 133718" 138×48: #2698EB, white
+.primaryButton {
+  @extend %button-base;
+  background: $primary !important;
+  color: $white !important;
+}
