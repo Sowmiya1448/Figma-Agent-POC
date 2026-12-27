@@ -6,7 +6,7 @@ import { ScrollingFigmaNodeSource } from "./figma-node-source.js";
 import { FastFigmaNodeSource } from "./fast-figma-node-source.js";
 import { authenticateWithInstalledBrowser } from "./browser-login.js";
 import { progress } from "./progress.js";
-import { safeId } from "../storage.js";
+import { safeId, type AssetEntry, type AssetFile } from "../storage.js";
 import type { FigmaSession, InteractiveLogin, SessionStore } from "@figtools/core";
 
 function describeError(error: unknown) {
@@ -40,21 +40,52 @@ const sessionStore: SessionStore = {
   }
 };
 
+// Only one sign-in window at a time: the startup login, an extraction and the
+// figma_login tool may all ask for one, and they share the same browser profile.
+let loginInFlight: Promise<FigmaSession> | null = null;
+
 const interactiveLogin: InteractiveLogin = {
-  async authenticate(): Promise<FigmaSession> {
+  authenticate(): Promise<FigmaSession> {
+    if (loginInFlight) {
+      console.info("[figma-auth] Sign-in already in progress; waiting for it.");
+      return loginInFlight;
+    }
     console.info(
       "[figma-auth] Opening your installed Chrome/Edge for Figma sign-in."
     );
-    try {
-      const session = await authenticateWithInstalledBrowser();
-      console.info("[figma-auth] Figma sign-in was detected.");
-      return session;
-    } catch (error) {
-      console.error(`[figma-auth] Browser/login step failed: ${describeError(error)}`);
-      throw error;
-    }
+    loginInFlight = (async () => {
+      try {
+        const session = await authenticateWithInstalledBrowser();
+        console.info("[figma-auth] Figma sign-in was detected.");
+        return session;
+      } catch (error) {
+        console.error(`[figma-auth] Browser/login step failed: ${describeError(error)}`);
+        throw error;
+      } finally {
+        loginInFlight = null;
+      }
+    })();
+    return loginInFlight;
   }
 };
+
+/** True when a saved Figma session exists (it may still have expired). */
+export async function hasFigmaSession() {
+  try {
+    return (await cookieStore.getSession()) != null;
+  } catch {
+    return false;
+  }
+}
+
+export function isFigmaLoginInProgress() {
+  return loginInFlight != null;
+}
+
+/** Use the saved session, or open the sign-in browser if there is none. */
+export async function ensureFigmaLogin() {
+  return core.ensureSession();
+}
 
 // FIGMA_FAST_EXTRACT=0 falls back to the original (slower) node source.
 const gateway = process.env.FIGMA_FAST_EXTRACT === "0" ? new ScrollingFigmaNodeSource() : new FastFigmaNodeSource();
@@ -114,22 +145,12 @@ export async function extractFigmaUrl(url: string, options: ExtractOptions = {})
   }
 }
 
-export interface AssetFile {
-  nodeId: string;
-  name: string;
-  kind: "png" | "svg";
-  file: string;
-  width: number | null;
-  height: number | null;
-  data: Buffer;
-}
-
 const assetFileName = (name: string, id: string, ext: string) =>
   `${safeId(name).slice(0, 40)}-${id.replace(/[^a-zA-Z0-9]+/g, "-")}.${ext}`;
 
-// Keep the JSON artifact safe to serialize: exported image/SVG data is pulled
-// out into `files` (written next to the JSON by saveDesign) and each node gets
-// an `asset: { kind, file }` reference instead.
+// Keep the design JSON safe to store: exported image/SVG data is pulled out into
+// `files` (stored in MongoDB by saveDesign) and each node gets an
+// `asset: { kind, file }` reference instead.
 export function normalizeDesign(raw: unknown, sourceUrl: string) {
   const data = raw as Record<string, unknown>;
   const roots = Array.isArray(data.nodes) ? data.nodes : [data];
@@ -206,7 +227,7 @@ export function normalizeDesign(raw: unknown, sourceUrl: string) {
     designName: data.name ?? "Figma design",
     pageId: data.id ?? null,
     // Filled in by saveDesign once the files are written.
-    assets: [] as Omit<AssetFile, "data">[],
+    assets: [] as AssetEntry[],
     nodes,
     extractionNotes: [
       "Values are limited to information exposed by Figma's interface to the signed-in account.",
@@ -220,5 +241,3 @@ export function normalizeDesign(raw: unknown, sourceUrl: string) {
   };
   return { design, files };
 }
-
-export type NormalizedDesign = ReturnType<typeof normalizeDesign>["design"];

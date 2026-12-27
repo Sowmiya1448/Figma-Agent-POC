@@ -1,6 +1,6 @@
 # Figma Agent POC (View-access browser extraction)
 
-A starter project to test whether a signed-in, view-only Figma account can expose useful design information through Figma's own UI. It uses `@figtools/core` (Playwright browser automation), saves normalized JSON locally, exposes an HTTP API, and provides an MCP server for Copilot/Claude-style clients.
+A starter project to test whether a signed-in, view-only Figma account can expose useful design information through Figma's own UI. It uses `@figtools/core` (Playwright browser automation), saves normalized JSON to MongoDB, exposes an HTTP API, and provides an MCP server for Copilot/Claude-style clients.
 
 > **Important:** This does not bypass Figma permissions, authentication, organisation policy, or usage restrictions. It only attempts to read information that Figma renders to the signed-in account. The extraction library is third-party and may break when Figma changes its UI. Test with a file you are authorised to access.
 
@@ -9,6 +9,7 @@ A starter project to test whether a signed-in, view-only Figma account can expos
 - Node.js 20+
 - A Figma account with permission to open the target file
 - Internet access for npm installation and Figma sign-in
+- A MongoDB server; put its URL in `backend/.env` as `mongo_db_url=mongodb://localhost:27017/figmaAgent`
 
 ## Setup (Windows PowerShell)
 
@@ -16,9 +17,14 @@ A starter project to test whether a signed-in, view-only Figma account can expos
 cd figma-agent-poc
 npm install
 npx playwright install chromium
+npm run db:init      # create the `figmaAgent` + `figmaAgentAssets` collections and indexes
 ```
 
 ## Step 1 — Sign in
+
+**With the MCP server you don't need to do this by hand.** When an agent connects and no session is saved, the server opens the Figma sign-in browser right away. If the session expires later, `extract_design` opens it again. The agent can also call the `figma_login` tool (`force: true` switches accounts). Set `FIGMA_AUTO_LOGIN=0` to skip the sign-in when the agent connects, and `FIGMA_LOGIN_TIMEOUT_MS` to change how long it waits (default 5 minutes).
+
+To sign in manually instead:
 
 ```powershell
 npm run login
@@ -65,7 +71,7 @@ curl -X POST http://localhost:4317/api/design/extract \
   -d '{"figmaUrl":"https://www.figma.com/design/FILE_KEY/Design-Name?node-id=1-23","designId":"exam-section-dashboard"}'
 ```
 
-The saved JSON is written to `storage/designs/exam-section-dashboard.json`.
+The design JSON is stored in MongoDB (collection `figmaAgent`, `designId: "exam-section-dashboard"`). Exported PNG/SVG assets are stored in the `figmaAgentAssets` collection.
 
 If the URL has no `node-id`, the library documentation says it resolves the active page. For the first test, use a URL that points to one specific frame or node.
 
@@ -99,10 +105,18 @@ Example VS Code MCP configuration (adjust the absolute path):
 ```
 
 The MCP server exposes:
-- `list_designs` — list local design snapshots
-- `get_design` — retrieve a design snapshot by ID
+- `extract_design` — extract a Figma frame (or reuse the saved copy) and return compact JSON + the code-generation guide. `assetsDir` also writes the exported PNG/SVG files into that folder in the same call.
+- `get_design_assets` — with `outputDir`, writes a design's PNG/SVG files into that folder and returns their paths; without it, returns the contents inline (SVG text, PNG base64).
+- `figma_login` — open the Figma sign-in browser (`force: true` to sign in again).
+- `list_designs` — list design snapshots stored in MongoDB
+- `get_design` — retrieve a design snapshot by ID (compact JSON + guide)
+- prompt `figma_to_code` — the whole Figma-to-React workflow in one step.
 
-MCP reads local JSON. It does not call Figma for every prompt.
+Saved designs are reused; Figma is only contacted for new frames or `refresh: true`. MCP responses use a compact JSON view: no indentation, and null/empty values and `extractionNotes` dropped, because the guide covers them. That is about 75% smaller, so agents read it faster. The REST API still returns the full design. Relative `assetsDir`/`outputDir` paths resolve against the server's working directory (the repo root when started from `.mcp.json`).
+
+All text the agent reads lives in one file, `src/mcp/prompts.ts`: the code-generation guide, tool descriptions, the `figma_to_code` prompt and the messages in tool results. Edit wording there.
+
+After changing backend code, run `npm run build` again and reconnect the MCP server.
 
 ## Step 6 — Compare accuracy
 
@@ -138,9 +152,11 @@ Do not treat missing values as zero or assume inferred values are exact.
 
 ## Troubleshooting
 
-- `FIGMA_LOGIN_REQUIRED`: run `npm run login` and complete sign-in.
+- **Logs:** every failure is logged to stderr as `<time> [ERROR] [<where>] <message> (<inputs>)` followed by the stack trace. For example, `[mcp:get_design] … (id=frame-2)`, `[pipeline:extract] … (figmaUrl=…)` or `[api:readAsset] …`. Search for `[ERROR]` or `[WARN]`. For the MCP server these lines appear in your agent's MCP log/output panel. Set `LOG_STACK=0` for one line per error without the stack.
+
+- `FIGMA_LOGIN_REQUIRED`: sign-in did not complete (window closed or 5-minute timeout). Retry, or call the `figma_login` MCP tool, or run `npm run login`.
 - If login fails before a browser appears, check the `[figma-auth]` diagnostic line. On Windows, an Application Control policy may block Playwright's downloaded Chromium; ask your administrator to approve the browser instead of bypassing the policy.
-- The login adapter detects completion when the browser reaches a `www.figma.com/files...` URL. If sign-in or SSO does not return there, the browser remains open and the login command keeps waiting.
+- The login adapter detects completion when the browser reaches a `www.figma.com/files...` URL. If sign-in or SSO does not return there, the browser stays open until `FIGMA_LOGIN_TIMEOUT_MS` (default 5 minutes; `0` waits forever).
 - `NOT_FOUND_OR_NO_ACCESS`: check the URL and confirm the same account can open the file.
 - `INCOMPLETE_NODE_DATA`: open the same node in Figma and check whether the right-side Inspect/design properties are available. Try a smaller frame/node URL.
 - Empty/missing styles: the property may not be exposed by the current Figma UI/library version.

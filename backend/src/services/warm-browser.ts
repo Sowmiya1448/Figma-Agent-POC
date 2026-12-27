@@ -1,4 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { errorMessage, logError, logWarn } from "../logger.js";
 
 // Long-running processes (HTTP API, MCP server) keep one headless Chromium tab with
 // the Figma cookies loaded between extractions. Re-opening a file in the SAME tab
@@ -32,12 +33,12 @@ export function isWarmEnabled() {
   return enabled;
 }
 
-export async function closeWarmBrowser() {
+async function closeWarmBrowser() {
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = null;
   const w = warm;
   warm = null;
-  await w?.browser.close().catch(() => {});
+  await w?.browser.close().catch((error) => logError("browser:close", error));
 }
 
 async function launch(credential: string): Promise<Warm> {
@@ -63,14 +64,25 @@ export function withWarmPage<T>(
     let reused = !!warm && warm.credential === credential && warm.browser.isConnected();
     if (!reused) {
       await closeWarmBrowser();
-      warm = await launch(credential);
+      try {
+        warm = await launch(credential);
+      } catch (error) {
+        throw new Error(
+          `Could not start the headless browser: ${errorMessage(error)}. Run "npx playwright install chromium" in backend/.`,
+          { cause: error }
+        );
+      }
     }
     const w = warm!;
-    if (!w.page || w.page.isClosed()) w.page = await w.context.newPage();
     try {
+      if (!w.page || w.page.isClosed()) w.page = await w.context.newPage();
       return await fn(w.page, reused);
     } catch (error) {
       // A broken browser should not poison the next run.
+      logWarn("browser:run", `Run failed, closing the browser: ${errorMessage(error)}`, {
+        reused,
+        url: w.page && !w.page.isClosed() ? w.page.url() : undefined
+      });
       await closeWarmBrowser();
       throw error;
     } finally {

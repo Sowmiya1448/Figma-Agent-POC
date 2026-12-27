@@ -1,0 +1,137 @@
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@300;600;700&family=Quicksand:wght@700&display=swap");
+
+// Generated from Figma node 3244:121748 (design id frame-2).
+// Colours, sizes, paddings, spacing and typography come from the extracted JSON.
+// Positions were not exposed (view-only access) — values marked ASSUMED were inferred.
+
+// ---- Tokens ----
+$bg: #f4f3f6;
+$ink: #2a194f;
+$muted: #554772;
+$brand: #583293;
+$lexend: "Lexend", system-ui, sans-serif;
+$quicksand: "Quicksand", system-ui, sans-serif;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;      // ASSUMED: 700px column centred in the 1440px frame
+  justify-content: center;  // ASSUMED
+  width: 1440px;
+  height: 987px;
+  padding: 60px 108px;
+  background: $bg;
+  font-family: $lexend;
+  color: $ink;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+// "Frame 74"
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 700px;
+}
+
+// "Breathing-Exercise 2" placeholder — same footprint as the video (261.03 × 308)
+.breathing {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 261.03px;
+  height: 308px;
+}
+
+.ring,
+.core {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.ring {
+  width: 220px;
+  height: 220px;
+  background: rgba($brand, 0.08);
+  animation: breathe 4s ease-in-out infinite;
+}
+
+.ringInner {
+  width: 160px;
+  height: 160px;
+  background: rgba($brand, 0.14);
+  animation-delay: 0.3s;
+}
+
+.core {
+  width: 96px;
+  height: 96px;
+  background: $brand;
+  opacity: 0.85;
+  animation: breathe 4s ease-in-out infinite 0.6s;
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(0.85); }
+  50% { transform: scale(1.05); }
+}
+
+// "Frame 126"
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  text-align: center;
+}
+
+.number {
+  margin: 0;
+  font: 700 16px / 24px $lexend; // typography/body bld
+  color: $brand;
+}
+
+.heading {
+  margin: 0;
+  font: 700 32px / 1.4 $quicksand; // typography/h2 (140%)
+  color: $ink;
+}
+
+// Paragraph had no styles exposed — ASSUMED Lexend light, muted colour
+.body {
+  margin: 0;
+  font: 300 16px / 24px $lexend;
+  color: $muted;
+}
+
+// "Frame 26941"
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusText {
+  font: 600 16px / 24px $lexend;
+  color: $muted;
+  animation: fadeIn 0.4s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .core,
+  .statusText {
+    animation: none;
+  }
+}

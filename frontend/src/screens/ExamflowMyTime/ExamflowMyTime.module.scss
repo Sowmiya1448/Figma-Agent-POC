@@ -1,0 +1,586 @@
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Quicksand:wght@700&display=swap");
+
+// Built from Figma node 3990:45903 (1024 × 1134), design id examflow-3990-45903.
+// Values come from the extracted JSON; ASSUMED / TODO marks what Figma did not expose.
+
+// ---- Tokens ----
+$ink: #2a194f;
+$ink-2: #2a1a51;
+$muted: #554772;
+$muted-2: #594785;
+$placeholder: #6a5e84;
+$brand: #583293;
+$brand-2: #613498;
+$border: #e5deed;
+$track: #f2eef6;
+$slot-border: #d4d1dc;
+$lilac: #dec2ff;
+$cyan-light: #9ef5ff;
+$lexend: "Lexend", system-ui, sans-serif;
+$quicksand: "Quicksand", system-ui, sans-serif;
+
+.page {
+  position: relative;
+  width: 1024px;
+  min-height: 1134px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  font-family: $lexend;
+  color: $ink;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  :where(h1, h2, h3, p, ul) {
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(button, input, select) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(button) {
+    cursor: pointer;
+  }
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px 16px 112px;
+}
+
+// ---- Intro ----
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.title {
+  font-family: $quicksand;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 140%;
+  text-align: center;
+  color: $ink;
+}
+
+.subtitle {
+  width: 864px;
+  // ASSUMED: the paragraph's typography was not exposed (22px box → 14/22).
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+  color: $muted;
+}
+
+// ---- Cards ----
+.card {
+  border: 1px solid $border;
+  border-radius: 20px;
+  padding: 16px;
+  background: #fff;
+}
+
+.activities {
+  margin-top: 12px; // h1 block itemSpacing
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.activitiesText {
+  font-size: 14px;
+  line-height: 16px;
+  color: $muted;
+}
+
+.activitiesTitle {
+  padding-bottom: 1px;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -0.4px;
+  color: $ink-2;
+}
+
+.outlineButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 6px 16px;
+  border: 1px solid $ink;
+  border-radius: 8px;
+  background: #fff;
+  font-family: $quicksand;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 24px;
+  color: $ink;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-top: 20px;
+
+  > .card {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cardTitle {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 24px;
+  color: $ink;
+}
+
+.cardText {
+  // ASSUMED: typography not exposed (66px box = 3 lines → 14/22).
+  font-size: 14px;
+  line-height: 22px;
+  color: $muted;
+}
+
+// ---- My Subjects ----
+.subjects {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subjectList {
+  list-style: none;
+}
+
+.subject {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+
+  & + & {
+    border-top: 1px solid $border;
+  }
+}
+
+.subjectTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+}
+
+.subjectName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  color: $ink;
+}
+
+.emoji {
+  width: 20px;
+  height: 20px;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: center;
+
+  svg {
+    display: block;
+    margin: 4px 1px;
+    border-radius: 2px;
+  }
+}
+
+.hoursControl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepper {
+  display: flex;
+  gap: 4px;
+}
+
+.stepButton {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+
+  img {
+    display: block;
+  }
+}
+
+.hoursInput {
+  width: 48px;
+  height: 28px;
+  padding: 4px;
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 100%;
+  text-align: center;
+  color: $ink;
+  outline: none;
+
+  &:focus-visible {
+    border-color: $brand;
+  }
+}
+
+.hoursUnit {
+  width: 32px;
+  font-size: 10px;
+  line-height: 15px;
+  color: $muted;
+}
+
+// Slider: 32px hit area, 6px track, 8px ticks, 20px thumb.
+.slider {
+  position: relative;
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: $track;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pct);
+  border-radius: 9999px;
+  background: $brand;
+}
+
+.tick {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: $border;
+  transform: translate(-50%, -50%);
+}
+
+.tickOn {
+  background: $brand;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--pct);
+  width: 20px;
+  height: 20px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: $brand;
+  box-shadow: 0 1px 3px rgba($brand-2, 0.15); // TODO: shadow offset/blur not exposed
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.slider:has(.range:focus-visible) .thumb {
+  outline: 2px solid rgba($brand, 0.35);
+  outline-offset: 2px;
+}
+
+.focusLabels {
+  display: flex;
+  justify-content: space-between;
+  height: 15px;
+}
+
+.focusLabel {
+  font-weight: 500;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  color: $muted-2;
+}
+
+.focusLabelActive {
+  font-weight: 600;
+  color: $brand-2;
+}
+
+.focusLabelIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid $border;
+}
+
+.totalLabel {
+  font-size: 14px;
+  line-height: 22px;
+  color: $muted;
+}
+
+.totalValue {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+  color: $ink;
+}
+
+// ---- My Availability ----
+.availability {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 51px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 118px;
+  padding-top: 10px;
+}
+
+.fieldLabel {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 22px;
+  color: $ink;
+}
+
+.selectWrap {
+  position: relative;
+}
+
+.select {
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  padding: 8px 44px 8px 12px;
+  border: 1px solid $border;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+  color: $ink;
+  outline: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    border-color: $brand;
+  }
+}
+
+.selectEmpty {
+  color: $placeholder;
+}
+
+.caret {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  pointer-events: none;
+}
+
+.fieldDetails {
+  height: 30px; // Vuetify details slot (hint/error space), empty in the design
+}
+
+.weekHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.weekTitle {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 22px;
+  color: $ink;
+}
+
+// 40px day column + 4 × 100px slots; header row is 15px + 8px space.
+.week {
+  display: grid;
+  grid-template-columns: 40px repeat(4, 100px);
+  grid-template-rows: 23px repeat(7, 40px);
+  gap: 4px;
+  justify-content: space-between;
+}
+
+.weekRow {
+  display: contents;
+}
+
+.colHead {
+  align-self: start;
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 15px;
+  letter-spacing: 0.25px;
+  text-align: center;
+  color: $muted;
+}
+
+.colHeadSpacer {
+  grid-column: span 2;
+}
+
+.dayLabel {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 15px;
+  color: $muted;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+  border: 2px solid $slot-border;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba($ink, 0.05); // TODO: shadow values not exposed
+
+  img {
+    display: block;
+  }
+
+  &:hover {
+    border-color: $brand;
+  }
+}
+
+.slotOn {
+  border-color: $brand;
+  background: $lilac;
+}
+
+.school {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid $track;
+  border-radius: 12px;
+  background: $track;
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 15px;
+  color: $muted;
+}
+
+// ---- Footer (position: fixed in the product; sticky here so it stays inside the preview) ----
+.footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 12px 16px;
+  border-top: 1px solid $border;
+  background: #fff;
+  backdrop-filter: blur(8px); // TODO: blur radius not exposed
+}
+
+.footerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+}
+
+.backLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  color: $ink-2;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 8px 22px;
+  border: 1px solid $ink;
+  border-radius: 12px;
+  background: $cyan-light;
+  box-shadow: 0 2px 4px rgba($ink, 0.05); // elevation/5 — TODO: offset/blur not exposed
+  font-family: $quicksand;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 26px;
+  color: $ink;
+}
+
+// Figma clips the 24px chevron to an 18 × 24 frame.
+.chevron {
+  display: flex;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  overflow: hidden;
+
+  img {
+    flex: none;
+  }
+}

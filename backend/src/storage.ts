@@ -1,9 +1,28 @@
-import fs from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ASSETS_DIR, STORAGE_DIR, WORKSPACE_ROOT } from "./config.js";
+import { connectMongo } from "./db/mongo.js";
+import { DB_ONLY_FIELDS, DesignAssetModel, DesignModel } from "./db/design.model.js";
+import { errorMessage, logError } from "./logger.js";
 
-export async function ensureStorage() {
-  await fs.mkdir(STORAGE_DIR, { recursive: true });
+// Everything lives in MongoDB: design JSON in `figmaAgent`, exported PNG/SVG bytes in
+// `figmaAgentAssets`. The server itself never needs the disk; only writeAssetsToDir
+// copies files out, when an agent asks for them in its frontend folder.
+
+/** Thrown when no design is stored under an ID, so callers can tell it apart from a database failure. */
+export class DesignNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Design '${id}' not found.`);
+    this.name = "DesignNotFoundError";
+  }
+}
+
+/** Run one database step; on failure, say which step and design it was, keeping the original as `cause`. */
+async function step<T>(what: string, designId: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw new Error(`${what} failed for design '${designId}': ${errorMessage(error)}`, { cause: error });
+  }
 }
 
 export function safeId(value: string) {
@@ -19,92 +38,135 @@ export interface AssetEntry {
   height: number | null;
 }
 
+export type AssetFile = AssetEntry & { data: Buffer };
+
+type DesignJson = { assets?: AssetEntry[] } & Record<string, unknown>;
+
 /**
- * Write the design JSON and its exported asset files (storage/assets/<id>/).
- * The asset folder is replaced, so a re-extract never leaves stale files behind.
+ * Upsert the design JSON and replace its exported assets, so a re-extract never
+ * leaves stale assets behind.
  */
-export async function saveDesign(
-  id: string,
-  design: { assets?: AssetEntry[] } & Record<string, unknown>,
-  files: (AssetEntry & { data: Buffer })[] = []
-) {
-  await ensureStorage();
-  const safe = safeId(id);
-  const dir = assetDir(safe);
-  await fs.rm(dir, { recursive: true, force: true });
-  if (files.length) {
-    await fs.mkdir(dir, { recursive: true });
-    for (const f of files) await fs.writeFile(path.join(dir, f.file), f.data);
-  }
+export async function saveDesign(id: string, design: DesignJson, files: AssetFile[] = []) {
+  await connectMongo();
+  const designId = safeId(id);
   design.assets = files.map(({ data: _data, ...entry }) => entry);
-  const filePath = path.join(STORAGE_DIR, `${safe}.json`);
-  await fs.writeFile(filePath, JSON.stringify(design, null, 2), "utf8");
-  return { filePath, assetDir: files.length ? dir : null };
+
+  const sourceUrl = (design.source as { url?: string } | undefined)?.url;
+  await step("Saving design JSON", designId, () =>
+    DesignModel.findOneAndReplace(
+      { designId },
+      {
+        ...design,
+        designId,
+        sourceKey: sourceUrl ? figmaSourceKey(sourceUrl) : null,
+        nodeCount: countNodes((design.nodes as unknown[]) ?? []),
+        assetCount: files.length
+      },
+      { upsert: true, runValidators: true }
+    )
+  );
+
+  await step("Removing old assets", designId, () => DesignAssetModel.deleteMany({ designId }));
+  if (files.length) {
+    await step(`Saving ${files.length} assets`, designId, () =>
+      DesignAssetModel.insertMany(files.map((f) => ({ designId, file: f.file, kind: f.kind, data: f.data })))
+    );
+  }
+  return { designId };
 }
 
-export function assetDir(id: string) {
-  return path.join(ASSETS_DIR, safeId(id));
-}
-
-/** Absolute path of one asset file, or null if the name is unsafe. */
-export function assetPath(id: string, file: string) {
-  if (!/^[a-z0-9_-]+\.(png|svg)$/i.test(file)) return null;
-  return path.join(assetDir(id), file);
+/** The design's asset list (from its JSON) joined with each file's bytes. */
+export async function readAssets(id: string, only?: string[]) {
+  await connectMongo();
+  // Only the asset list is needed, not the (large) layer tree.
+  const design = await DesignModel.findOne({ designId: safeId(id) }, { assets: 1 }).lean();
+  if (!design) throw new DesignNotFoundError(id);
+  const wanted = ((design.assets ?? []) as AssetEntry[]).filter((a) => !only?.length || only.includes(a.file));
+  const docs = await DesignAssetModel.find({ designId: safeId(id), file: { $in: wanted.map((a) => a.file) } }).lean();
+  const bytes = new Map(docs.map((d) => [d.file, toBuffer(d.data)]));
+  return wanted.map((a) => ({ ...a, data: bytes.get(a.file) ?? null }));
 }
 
 /**
- * Copy a design's assets into a folder inside the workspace (e.g. a screen's
- * assets/ folder) so generated code can import them. Refuses paths outside it.
+ * Write a design's assets straight into a folder (e.g. the frontend screen's assets/),
+ * so the agent never has to carry base64 through its context or decode it itself.
+ * Relative `dir` is resolved against the server's working directory (the repo root
+ * when launched from .mcp.json). Returns where each file went.
  */
-export async function copyAssetsTo(id: string, target: string) {
-  const dest = path.resolve(WORKSPACE_ROOT, target);
-  const rel = path.relative(WORKSPACE_ROOT, dest);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) {
-    throw new Error(`copyTo must be inside the workspace (${WORKSPACE_ROOT}).`);
+export async function writeAssetsToDir(id: string, dir: string, only?: string[]) {
+  const target = path.resolve(dir);
+  const assets = await readAssets(id, only);
+  try {
+    await mkdir(target, { recursive: true });
+  } catch (error) {
+    throw new Error(`Could not create the assets folder '${target}': ${errorMessage(error)}`, { cause: error });
   }
-  const design = await readDesign(id);
-  const assets: AssetEntry[] = design.assets ?? [];
-  await fs.mkdir(dest, { recursive: true });
-  for (const a of assets) await fs.copyFile(path.join(assetDir(id), a.file), path.join(dest, a.file));
-  return { dest, assets };
+  // One bad file (locked, permission denied, …) should not stop the others.
+  const written = await Promise.all(
+    assets.map(async ({ data, ...a }) => {
+      if (!data) return { ...a, path: null as string | null, error: "no bytes stored for this asset" };
+      // File names are generated by normalizeDesign; basename() keeps a bad one inside `target`.
+      const filePath = path.join(target, path.basename(a.file));
+      try {
+        await writeFile(filePath, data);
+        return { ...a, path: filePath as string | null, error: undefined as string | undefined };
+      } catch (error) {
+        logError("storage:writeAsset", error, { designId: id, file: filePath });
+        return { ...a, path: null, error: errorMessage(error) };
+      }
+    })
+  );
+  return { dir: target, files: written };
+}
+
+/** One asset's bytes, or null if it does not exist. */
+export async function readAssetFile(id: string, file: string) {
+  await connectMongo();
+  const doc = await DesignAssetModel.findOne({ designId: safeId(id), file }).lean();
+  return doc ? { kind: doc.kind, data: toBuffer(doc.data) } : null;
 }
 
 export async function listDesigns() {
-  await ensureStorage();
-  const files = (await fs.readdir(STORAGE_DIR)).filter((f) => f.endsWith(".json"));
-  const items = [];
-  for (const file of files) {
-    try {
-      const data = JSON.parse(await fs.readFile(path.join(STORAGE_DIR, file), "utf8"));
-      items.push({
-        id: file.replace(/\.json$/, ""),
-        designName: data.designName ?? file,
-        extractedAt: data.extractedAt ?? null,
-        sourceUrl: data.source?.url ?? null,
-        nodeCount: countNodes(data.nodes ?? []),
-        assetCount: Array.isArray(data.assets) ? data.assets.length : 0
-      });
-    } catch {
-      // Ignore malformed artifacts; do not prevent other designs being listed.
-    }
-  }
-  return items;
+  await connectMongo();
+  const docs = await DesignModel.find({}, { nodes: 0, assets: 0, extractionNotes: 0 })
+    .sort({ updatedAt: -1 })
+    .lean();
+  return docs.map((d) => ({
+    id: d.designId,
+    designName: d.designName ?? d.designId,
+    extractedAt: d.extractedAt ?? null,
+    sourceUrl: (d.source as { url?: string } | undefined)?.url ?? null,
+    nodeCount: d.nodeCount ?? 0,
+    assetCount: d.assetCount ?? 0
+  }));
 }
 
+/** The stored design JSON, in the same shape the extractor produced. Throws if it does not exist. */
 export async function readDesign(id: string) {
-  const filePath = path.join(STORAGE_DIR, `${safeId(id)}.json`);
-  return JSON.parse(await fs.readFile(filePath, "utf8"));
+  await connectMongo();
+  const doc = await DesignModel.findOne({ designId: safeId(id) }).lean();
+  if (!doc) throw new DesignNotFoundError(id);
+  return stripDbFields(doc);
 }
 
-function countNodes(nodes: unknown[]): number {
+/** Return a previously extracted design for the same Figma file + node, if any. */
+export async function findDesignBySourceUrl(url: string) {
+  await connectMongo();
+  const doc = await DesignModel.findOne({ sourceKey: figmaSourceKey(url) }).sort({ updatedAt: -1 }).lean();
+  return doc ? { id: doc.designId, design: stripDbFields(doc) } : null;
+}
+
+/** Number of nodes in a layer tree, children included. */
+export function countNodes(nodes: unknown[]): number {
   return nodes.reduce<number>((total, item) => {
     const node = item as { children?: unknown[] };
     return total + 1 + countNodes(node.children ?? []);
   }, 0);
 }
+
 // Identify a Figma URL by file key + node-id, so links that differ only in
 // file name, tracking params or "1:23" vs "1-23" still match.
-export function figmaSourceKey(url: string) {
+function figmaSourceKey(url: string) {
   try {
     const u = new URL(url);
     const fileKey = u.pathname.split("/").filter(Boolean)[1] ?? "";
@@ -115,20 +177,14 @@ export function figmaSourceKey(url: string) {
   }
 }
 
-// Return a previously extracted design for the same Figma file + node, if any.
-export async function findDesignBySourceUrl(url: string) {
-  await ensureStorage();
-  const key = figmaSourceKey(url);
-  const files = (await fs.readdir(STORAGE_DIR)).filter((f) => f.endsWith(".json"));
-  for (const file of files) {
-    try {
-      const data = JSON.parse(await fs.readFile(path.join(STORAGE_DIR, file), "utf8"));
-      if (data.source?.url && figmaSourceKey(data.source.url) === key) {
-        return { id: file.replace(/\.json$/, ""), design: data };
-      }
-    } catch {
-      // Skip malformed files.
-    }
-  }
-  return null;
+// .lean() returns BSON Binary for Buffer fields; turn it back into a Node Buffer.
+function toBuffer(value: unknown) {
+  if (Buffer.isBuffer(value)) return value;
+  return Buffer.from((value as { buffer: Uint8Array }).buffer);
+}
+
+function stripDbFields(doc: Record<string, unknown>) {
+  const design: Record<string, any> = { ...doc };
+  for (const key of DB_ONLY_FIELDS) delete design[key];
+  return design;
 }

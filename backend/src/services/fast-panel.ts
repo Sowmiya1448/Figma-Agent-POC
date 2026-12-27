@@ -20,7 +20,7 @@ const SEL = {
 };
 
 /** All "Section:Name" → value pairs of the properties panel, in one round-trip. */
-export async function readPropertiesOnce(panel: Locator): Promise<Map<string, string>> {
+async function readPropertiesOnce(panel: Locator): Promise<Map<string, string>> {
   const entries = await panel.evaluate((root, sel) => {
     const out: [string, string][] = [];
     let section: string | null = null;

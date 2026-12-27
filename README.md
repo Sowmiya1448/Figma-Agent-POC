@@ -51,17 +51,19 @@ Measured on a 67-layer frame from a large file (cold → second run from the sam
 
 - The API and MCP servers keep one Figma tab open between extractions (closed after 15 min idle).
   Re-opening a file in that tab takes ~30 s instead of ~50 s. The CLI still uses a one-off browser.
-- Already-extracted frames are served from `storage/` instantly; pass `"refresh": true` to re-extract.
+- Already-extracted frames are served from MongoDB instantly; pass `"refresh": true` to re-extract.
 - `FIGMA_PROFILE=1` logs per-layer timings (select / read / children) to find slow steps.
 
 ## Images and icons
 Assets are exported by default (`--no-assets`, `"assets": false` or `FIGMA_EXPORT_ASSETS=0` to skip):
 image layers → PNG, each outermost icon group (≤ 64 px, vectors only) → SVG, via Figma's own Export panel.
-Files land in `backend/storage/assets/<designId>/`; nodes in the JSON carry `asset: { kind, file }`.
+The files are stored in MongoDB (collection `figmaAgentAssets`), never on the server's disk; nodes in the JSON
+carry `asset: { kind, file }`.
 
 - CLI: `npm run extract --prefix backend -- "<figma url>" --id my-screen`
 - API: `GET /api/designs/<id>/assets/<file>`
-- MCP: `get_design_assets { id, copyTo: "frontend/src/screens/<Screen>/assets" }` copies them next to the screen.
+- MCP: `get_design_assets { id, files? }` returns each file (SVG as text, PNG as base64); the agent saves them
+  into its own frontend project, e.g. `src/assets/<Screen>/`.
 
 Some layers can't be exported for a view-only account (Figma never starts the download); they are listed
 as `could not export` in the log and must be drawn by hand.

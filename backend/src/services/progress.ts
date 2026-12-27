@@ -12,7 +12,7 @@
 const PREFIX = "[figma]";
 const LINE_WIDTH = 58;
 
-export function fmtDuration(ms: number) {
+function fmtDuration(ms: number) {
   const s = ms / 1000;
   if (s < 10) return `${s.toFixed(1)}s`;
   if (s < 60) return `${Math.round(s)}s`;
