@@ -10,13 +10,16 @@
     "login": "tsx src/login.ts",
     "extract": "tsx src/extract.ts",
     "mcp": "tsx src/mcp/server.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:init": "tsx src/scripts/db-init.ts"
   },
   "dependencies": {
     "@figtools/core": "^0.4.0",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
     "express": "^5.1.0",
+    "mongoose": "^9.13.4",
     "playwright": "1.65.1",
     "zod": "^3.25.0"
   },

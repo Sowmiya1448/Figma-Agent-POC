@@ -4,175 +4,220 @@ console.log = console.error;
 console.info = console.error;
 console.warn = console.error;
 
+// All text the agent reads (guide, tool descriptions, prompt, result messages) is in
+// ./prompts.ts. This file only wires the tools to the backend.
+
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { assetDir, copyAssetsTo, listDesigns, readDesign, type AssetEntry } from "../storage.js";
+import { DesignNotFoundError, listDesigns, readAssets, readDesign, writeAssetsToDir } from "../storage.js";
+import { connectMongo } from "../db/mongo.js";
+import { compactDesignJson } from "./compact.js";
 import { extractAndSave } from "../services/pipeline.js";
 import { keepBrowserWarm } from "../services/warm-browser.js";
 import { progress } from "../services/progress.js";
-import { codegenGuide } from "./codegen.js";
+import { ensureFigmaLogin, hasFigmaSession, isFigmaLoginInProgress, loginToFigma } from "../services/figma.js";
+import { CODE_GENERATION_GUIDE, MESSAGES, PROMPTS, TOOLS } from "./prompts.js";
+import { errorMessage, installProcessHandlers, logError } from "../logger.js";
 
-const guide = () => ({ type: "text" as const, text: codegenGuide() });
+// A crash here drops the agent's connection with no explanation: log anything that escapes.
+installProcessHandlers("mcp");
+
+const text = (value: string) => ({ type: "text" as const, text: value });
+const guide = () => text(CODE_GENERATION_GUIDE);
+const designJson = (design: Record<string, unknown>) => text(`${MESSAGES.designJsonHeader}\n${compactDesignJson(design)}`);
+const errorResult = (value: string) => ({ isError: true, content: [text(value)] });
+
+/** Tool error result + a log line with the tool name and its inputs. */
+function toolError(tool: string, error: unknown, message: string, context?: Record<string, unknown>) {
+  logError(`mcp:${tool}`, error, context);
+  return errorResult(message);
+}
 
 // Long-running server: reuse one Figma browser between extractions.
 keepBrowserWarm(true);
+
+// Connect to MongoDB now, so the first tool call does not wait for it.
+// A failure is only logged: each tool connects again and reports the error itself.
+void connectMongo().catch((error) => logError("mcp:startup:mongo", error));
+
+// First connection without a saved session: open the Figma sign-in browser right
+// away, so the user signs in once instead of running `npm run login` by hand.
+// FIGMA_AUTO_LOGIN=0 turns this off (sign-in then happens on the first extraction).
+if (process.env.FIGMA_AUTO_LOGIN !== "0" && !(await hasFigmaSession())) {
+  console.info("[figma-auth] No saved Figma session; opening the sign-in browser.");
+  void ensureFigmaLogin()
+    .then((r) =>
+      console.info(r.ok ? "[figma-auth] Figma session is ready." : "[figma-auth] Startup sign-in did not complete.")
+    )
+    .catch((error) => logError("mcp:startup:login", error));
+}
 
 const server = new McpServer({
   name: "figma-design-context",
   version: "0.3.0"
 });
 
+/** Write a design's assets to `dir` and describe the result for the agent. */
+async function writeAssetsText(id: string, dir: string, only?: string[]) {
+  const { dir: target, files } = await writeAssetsToDir(id, dir, only);
+  const ok = files.filter((f) => f.path);
+  const failed = files.filter((f) => !f.path).map((f) => `${f.file} (${f.error})`);
+  const list = ok.map((f) => `${f.file} (node ${f.nodeId}, ${f.width ?? "?"}x${f.height ?? "?"})`).join(", ");
+  return MESSAGES.assetsWritten(ok.length, target, list) + (failed.length ? MESSAGES.assetsNotWritten(failed.join(", ")) : "");
+}
+
+// ── extract_design ──────────────────────────────────────────────────────────
+const extractArgs = TOOLS.extract_design.args;
 server.tool(
   "extract_design",
-  "Extract a Figma frame/node from a figma.com URL using the signed-in browser session " +
-    "(view access is enough), normalize it to JSON, save it locally, and return it. " +
-    "Use a URL that contains node-id pointing to a single frame. Takes 1-3 minutes on first extraction. " +
-    "Also returns instructions for generating the React screen.",
+  TOOLS.extract_design.description,
   {
-    figmaUrl: z.string().url().describe("figma.com design URL, ideally with ?node-id=..."),
-    designId: z.string().min(1).max(100).optional().describe("Optional ID to save the design under"),
-    refresh: z
-      .boolean()
-      .optional()
-      .describe("Set true only if the user says the Figma design changed. Default reuses the saved copy."),
-    assets: z
-      .boolean()
-      .optional()
-      .describe("Export image layers as PNG and icons as SVG (default true). Adds ~3-5 s per asset.")
+    figmaUrl: z.string().url().describe(extractArgs.figmaUrl),
+    designId: z.string().min(1).max(100).optional().describe(extractArgs.designId),
+    refresh: z.boolean().optional().describe(extractArgs.refresh),
+    assets: z.boolean().optional().describe(extractArgs.assets),
+    assetsDir: z.string().min(1).optional().describe(extractArgs.assetsDir)
   },
-  async ({ figmaUrl, designId, refresh, assets }) => {
-    if (!new URL(figmaUrl).hostname.endsWith("figma.com")) {
-      return { isError: true, content: [{ type: "text", text: "Please provide a figma.com URL." }] };
+  async ({ figmaUrl, designId, refresh, assets, assetsDir }) => {
+    if (!new URL(figmaUrl).hostname.endsWith("figma.com")) return errorResult(MESSAGES.notFigmaUrl);
+
+    let result: Awaited<ReturnType<typeof extractAndSave>>;
+    try {
+      result = await extractAndSave(figmaUrl, { designId, refresh, assets });
+    } catch (error) {
+      // Already logged with its stack by the pipeline; only the agent's message is built here.
+      const message = errorMessage(error);
+      const hint = /AUTHENTICATION|session|login/i.test(message)
+        ? MESSAGES.loginHint
+        : /MongoDB|ECONNREFUSED|Server selection/i.test(message)
+          ? MESSAGES.databaseHint
+          : MESSAGES.extractionHint;
+      return errorResult(MESSAGES.extractionFailed(message, hint));
+    }
+
+    // The design is saved at this point; a problem below must not throw that work away.
+    const assetCount = (result.design.assets ?? []).length;
+    const header = result.cached
+      ? MESSAGES.reusedDesign(result.id, result.design.extractedAt)
+      : MESSAGES.savedDesign(result.id, progress.lines.join("\n"));
+    let assetText: string;
+    if (!assetCount) assetText = MESSAGES.noAssets;
+    else if (!assetsDir) assetText = MESSAGES.askForAssets(assetCount, result.id);
+    else {
+      try {
+        assetText = await writeAssetsText(result.id, assetsDir);
+      } catch (error) {
+        logError("mcp:extract_design:writeAssets", error, { designId: result.id, assetsDir });
+        assetText = `${MESSAGES.assetsWriteFailed(assetsDir, errorMessage(error))} ${MESSAGES.askForAssets(assetCount, result.id)}`;
+      }
     }
     try {
-      const result = await extractAndSave(figmaUrl, { designId, refresh, assets });
-      const assetList = result.design.assets ?? [];
-      const header = result.cached
-        ? `Reused saved design '${result.id}' (extracted ${result.design.extractedAt}); Figma was not contacted. ` +
-          "Call again with refresh: true if the design has changed."
-        : `Saved design '${result.id}' to ${result.filePath}.\n\nExtraction log:\n${progress.lines.join("\n")}`;
-      const assetText = assetList.length
-        ? `${assetList.length} exported assets (PNG images, SVG icons). Call get_design_assets with id '${result.id}' ` +
-          "and copyTo set to the screen's assets folder, then use those files instead of redrawing icons/images."
-        : "No exported assets for this design.";
-      return {
-        content: [
-          { type: "text", text: `${header}\n${assetText}\nFull JSON follows.` },
-          { type: "text", text: JSON.stringify(result.design, null, 2) },
-          guide()
-        ]
-      };
+      return { content: [text(`${header}\n${assetText}`), guide(), designJson(result.design)] };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const hint = /AUTHENTICATION|session|login/i.test(message)
-        ? "The Figma browser session is missing or expired. Ask the user to run `npm run login` in the project folder."
-        : "Check the account can open this file, and try a URL pointing to a smaller single frame.";
-      return { isError: true, content: [{ type: "text", text: `Extraction failed: ${message}\n${hint}` }] };
+      return toolError("extract_design", error, MESSAGES.responseFailed(result.id, errorMessage(error)), {
+        designId: result.id
+      });
     }
   }
 );
 
+// ── figma_login ─────────────────────────────────────────────────────────────
 server.tool(
-  "list_designs",
-  "List locally extracted Figma design snapshots.",
-  {},
-  async () => ({
-    content: [{ type: "text", text: JSON.stringify(await listDesigns(), null, 2) }]
-  })
+  "figma_login",
+  TOOLS.figma_login.description,
+  {
+    force: z.boolean().optional().describe(TOOLS.figma_login.args.force)
+  },
+  async ({ force }) => {
+    let result: Awaited<ReturnType<typeof loginToFigma>>;
+    try {
+      if (!force && !isFigmaLoginInProgress() && (await hasFigmaSession())) {
+        return { content: [text(MESSAGES.sessionExists)] };
+      }
+      result = force ? await loginToFigma() : await ensureFigmaLogin();
+    } catch (error) {
+      return toolError("figma_login", error, MESSAGES.loginFailed(errorMessage(error)), { force });
+    }
+    return result.ok ? { content: [text(MESSAGES.loginComplete)] } : errorResult(MESSAGES.loginIncomplete);
+  }
 );
 
+// ── list_designs ────────────────────────────────────────────────────────────
+server.tool("list_designs", TOOLS.list_designs.description, {}, async () => {
+  try {
+    return { content: [text(JSON.stringify(await listDesigns(), null, 2))] };
+  } catch (error) {
+    return toolError("list_designs", error, MESSAGES.listFailed(errorMessage(error)));
+  }
+});
+
+// ── get_design ──────────────────────────────────────────────────────────────
 server.tool(
   "get_design",
-  "Read a locally stored Figma design snapshot by its ID (no Figma call).",
-  { id: z.string().min(1) },
+  TOOLS.get_design.description,
+  { id: z.string().min(1).describe(TOOLS.get_design.args.id) },
   async ({ id }) => {
     try {
-      const design = await readDesign(id);
-      return { content: [{ type: "text", text: JSON.stringify(design, null, 2) }, guide()] };
-    } catch {
-      return { isError: true, content: [{ type: "text", text: `Design '${id}' was not found. Call list_designs first.` }] };
+      return { content: [guide(), designJson(await readDesign(id))] };
+    } catch (error) {
+      if (error instanceof DesignNotFoundError) return errorResult(MESSAGES.designNotFound(id));
+      return toolError("get_design", error, MESSAGES.readFailed(id, errorMessage(error)), { id });
     }
   }
 );
 
+// ── get_design_assets ───────────────────────────────────────────────────────
+const assetArgs = TOOLS.get_design_assets.args;
 server.tool(
   "get_design_assets",
-  "List the PNG images and SVG icons exported from a saved Figma design, and optionally copy them into " +
-    "a folder of this workspace (e.g. frontend/src/screens/Login/assets) so generated code can import them. " +
-    "Each asset is tied to a design node by nodeId; that node carries `asset: { kind, file }` in the design JSON.",
+  TOOLS.get_design_assets.description,
   {
-    id: z.string().min(1).describe("Design ID from extract_design or list_designs"),
-    copyTo: z
-      .string()
-      .optional()
-      .describe("Workspace-relative folder to copy the files into. Omit to only list them."),
-    includeSvgMarkup: z
-      .boolean()
-      .optional()
-      .describe("Also return each SVG's markup inline (useful for inline <svg> components).")
+    id: z.string().min(1).describe(assetArgs.id),
+    files: z.array(z.string()).optional().describe(assetArgs.files),
+    outputDir: z.string().min(1).optional().describe(assetArgs.outputDir)
   },
-  async ({ id, copyTo, includeSvgMarkup }) => {
+  async ({ id, files, outputDir }) => {
     try {
-      const design = await readDesign(id);
-      const assets: AssetEntry[] = design.assets ?? [];
-      if (!assets.length) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Design '${id}' has no exported assets. Run extract_design with refresh: true (assets default to on) to export them.`
-            }
-          ]
-        };
-      }
-      let where = `Files are stored in ${assetDir(id)}.`;
-      if (copyTo) {
-        const copied = await copyAssetsTo(id, copyTo);
-        where = `Copied ${copied.assets.length} files to ${copied.dest}. Import them relative to that folder.`;
-      }
-      const rows = await Promise.all(
-        assets.map(async (a) => ({
-          ...a,
-          ...(includeSvgMarkup && a.kind === "svg"
-            ? { svg: await fs.readFile(path.join(assetDir(id), a.file), "utf8") }
-            : {})
-        }))
-      );
-      return { content: [{ type: "text", text: `${where}\n${JSON.stringify(rows, null, 2)}` }] };
+      if (outputDir) return { content: [text(await writeAssetsText(id, outputDir, files))] };
+
+      const assets = await readAssets(id, files);
+      if (!assets.length) return { content: [text(MESSAGES.noAssetsForDesign(id, !!files?.length))] };
+      const rows = assets.map(({ data, ...a }) => ({
+        ...a,
+        encoding: a.kind === "svg" ? "utf8" : "base64",
+        content: data ? (a.kind === "svg" ? data.toString("utf8") : data.toString("base64")) : null
+      }));
+      return { content: [text(MESSAGES.inlineAssets(rows.length, id)), text(JSON.stringify(rows))] };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return { isError: true, content: [{ type: "text", text: `get_design_assets failed: ${message}` }] };
+      if (error instanceof DesignNotFoundError) return errorResult(MESSAGES.designNotFound(id));
+      return toolError("get_design_assets", error, MESSAGES.assetsFailed(errorMessage(error)), {
+        id,
+        outputDir,
+        files: files?.length
+      });
     }
   }
 );
 
+// ── figma_to_code prompt ────────────────────────────────────────────────────
+const promptArgs = PROMPTS.figma_to_code.args;
 server.prompt(
   "figma_to_code",
-  "Turn a Figma frame into a React screen.",
+  PROMPTS.figma_to_code.description,
   {
-    figmaUrl: z.string().describe("Figma frame URL (Copy link to selection)"),
-    outputPath: z.string().optional().describe("Where to write the files, e.g. frontend/src/screens/Login")
+    figmaUrl: z.string().describe(promptArgs.figmaUrl),
+    outputPath: z.string().optional().describe(promptArgs.outputPath)
   },
   ({ figmaUrl, outputPath }) => ({
-    messages: [
-      {
-        role: "user",
-        content: {
-          type: "text",
-          text:
-            `Call the extract_design tool with figmaUrl "${figmaUrl}". ` +
-            `Then build that screen in React, following the CODE GENERATION GUIDE it returns, ` +
-            `matching the Figma design as closely as possible` +
-            (outputPath ? ` and write the files to ${outputPath}` : "") +
-            `. Finally, list any values that were missing from the extraction and what you assumed.`
-        }
-      }
-    ]
+    messages: [{ role: "user", content: text(PROMPTS.figma_to_code.text(figmaUrl, outputPath)) }]
   })
 );
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
+try {
+  await server.connect(new StdioServerTransport());
+  console.info("[mcp] figma-design-context server ready.");
+} catch (error) {
+  logError("mcp:startup:connect", error);
+  process.exit(1);
+}

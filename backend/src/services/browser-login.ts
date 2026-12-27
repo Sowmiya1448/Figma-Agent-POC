@@ -40,13 +40,16 @@ async function launch(): Promise<BrowserContext> {
 const isSignedInUrl = (u: URL) =>
   u.hostname === "www.figma.com" && /^\/(files|design|file|board|proto)\b/.test(u.pathname);
 
+// How long to wait for the user to finish signing in. 0 waits forever.
+const LOGIN_TIMEOUT_MS = Number(process.env.FIGMA_LOGIN_TIMEOUT_MS ?? 5 * 60_000);
+
 export async function authenticateWithInstalledBrowser(): Promise<FigmaSession> {
   const context = await launch();
   try {
     const page = context.pages()[0] ?? (await context.newPage());
     await page.goto("https://www.figma.com/login");
     console.info("[figma-auth] Sign in to Figma in the browser window (Google sign-in works here).");
-    await page.waitForURL((url) => isSignedInUrl(url), { timeout: 0 });
+    await page.waitForURL((url) => isSignedInUrl(url), { timeout: LOGIN_TIMEOUT_MS });
     // Give Figma a moment to finish setting its auth cookies.
     await page.waitForTimeout(2000);
     const cookies = await context.cookies();

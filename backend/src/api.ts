@@ -1,10 +1,13 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { z } from "zod";
 import { PORT } from "./config.js";
 import { extractAndSave } from "./services/pipeline.js";
 import { keepBrowserWarm } from "./services/warm-browser.js";
-import { assetPath, listDesigns, readDesign } from "./storage.js";
+import { countNodes, DesignNotFoundError, listDesigns, readAssetFile, readDesign } from "./storage.js";
+import { errorMessage, installProcessHandlers, logError } from "./logger.js";
+
+installProcessHandlers("api");
 
 // Long-running server: reuse one Figma browser between extractions.
 keepBrowserWarm(true);
@@ -36,51 +39,73 @@ app.post("/api/design/extract", async (req, res) => {
       ok: true,
       cached: result.cached,
       id: result.id,
-      filePath: result.filePath,
       designName: result.design.designName,
-      nodeCount: countTree(result.design.nodes ?? []),
+      nodeCount: countNodes(result.design.nodes ?? []),
       assetCount: result.design.assets?.length ?? 0,
       design: result.design
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown extraction error";
+    // Already logged with its stack by the pipeline.
+    const message = errorMessage(error);
     const authRelated = /AUTHENTICATION|session|login/i.test(message);
-    return res.status(authRelated ? 401 : 422).json({
-      error: authRelated ? "FIGMA_LOGIN_REQUIRED" : "FIGMA_EXTRACTION_FAILED",
+    const dbRelated = !authRelated && /MongoDB|ECONNREFUSED|Server selection/i.test(message);
+    return res.status(authRelated ? 401 : dbRelated ? 503 : 422).json({
+      error: authRelated ? "FIGMA_LOGIN_REQUIRED" : dbRelated ? "DATABASE_UNAVAILABLE" : "FIGMA_EXTRACTION_FAILED",
       message,
       nextStep: authRelated
-        ? "Run npm run login and complete Figma sign-in in the opened browser."
-        : "Check that this account can open the file and that the selected node exposes Inspect properties."
+        ? "Sign-in did not complete. Retry the request and finish Figma sign-in in the browser window it opens (or run npm run login)."
+        : dbRelated
+          ? "Start MongoDB and check mongo_db_url in backend/.env."
+          : "Check that this account can open the file and that the selected node exposes Inspect properties."
     });
   }
 });
 
-app.get("/api/designs", async (_req, res) => res.json({ designs: await listDesigns() }));
+app.get("/api/designs", async (_req, res) => {
+  try {
+    res.json({ designs: await listDesigns() });
+  } catch (error) {
+    logError("api:listDesigns", error);
+    res.status(503).json({ error: "DATABASE_UNAVAILABLE", message: errorMessage(error) });
+  }
+});
 
 app.get("/api/designs/:id", async (req, res) => {
   try {
     res.json(await readDesign(req.params.id));
-  } catch {
-    res.status(404).json({ error: "DESIGN_NOT_FOUND" });
+  } catch (error) {
+    if (error instanceof DesignNotFoundError) return res.status(404).json({ error: "DESIGN_NOT_FOUND" });
+    logError("api:readDesign", error, { id: req.params.id });
+    res.status(503).json({ error: "DATABASE_UNAVAILABLE", message: errorMessage(error) });
   }
 });
 
-// Exported PNG/SVG files for a design (file names come from design.assets[].file).
-app.get("/api/designs/:id/assets/:file", (req, res) => {
-  const filePath = assetPath(req.params.id, req.params.file);
-  if (!filePath) return res.status(400).json({ error: "INVALID_ASSET_NAME" });
-  res.sendFile(filePath, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ error: "ASSET_NOT_FOUND" });
-  });
+// Exported PNG/SVG files for a design (file names come from design.assets[].file), served from MongoDB.
+app.get("/api/designs/:id/assets/:file", async (req, res) => {
+  try {
+    const asset = await readAssetFile(req.params.id, req.params.file);
+    if (!asset) return res.status(404).json({ error: "ASSET_NOT_FOUND" });
+    res.type(asset.kind === "svg" ? "image/svg+xml" : "image/png").send(asset.data);
+  } catch (error) {
+    logError("api:readAsset", error, { id: req.params.id, file: req.params.file });
+    res.status(503).json({ error: "DATABASE_UNAVAILABLE", message: errorMessage(error) });
+  }
 });
 
-function countTree(nodes: unknown[]): number {
-  return nodes.reduce<number>((sum, value) => {
-    const node = value as { children?: unknown[] };
-    return sum + 1 + countTree(node.children ?? []);
-  }, 0);
-}
+// Anything the routes above did not handle (bad JSON body, unexpected throw): log it, answer in JSON.
+app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const status = (error as { status?: number }).status ?? 500;
+  if (status >= 500) logError("api:unhandled", error, { method: req.method, path: req.path });
+  if (res.headersSent) return;
+  res.status(status).json({ error: status === 400 ? "INVALID_REQUEST" : "INTERNAL_ERROR", message: errorMessage(error) });
+});
 
-app.listen(PORT, () => {
-  console.log(`Figma Agent API listening at http://localhost:${PORT}`);
+// Express 5 calls this on failure too (with the error); the "error" handler below reports that case.
+const httpServer = app.listen(PORT, (error?: Error) => {
+  if (!error) console.log(`Figma Agent API listening at http://localhost:${PORT}`);
+});
+httpServer.on("error", (error: NodeJS.ErrnoException) => {
+  logError("api:listen", error, { port: PORT });
+  if (error.code === "EADDRINUSE") console.error(`Port ${PORT} is already in use. Stop the other process or set PORT in backend/.env.`);
+  process.exit(1);
 });

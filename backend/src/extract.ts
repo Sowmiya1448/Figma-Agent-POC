@@ -1,4 +1,6 @@
 import { extractAndSave } from "./services/pipeline.js";
+import { disconnectMongo } from "./db/mongo.js";
+import { logError } from "./logger.js";
 
 // Usage: npm run extract -- "<figma url>" [--id my-design] [--no-assets]
 const args = process.argv.slice(2);
@@ -15,7 +17,10 @@ try {
     assets: args.includes("--no-assets") ? false : undefined,
     refresh: true
   });
-} catch (error) {
-  console.error(error);
-  process.exit(1);
+} catch {
+  // The pipeline already logged the error with its stack.
+  console.error("Extraction failed; see the [ERROR] lines above.");
+  process.exitCode = 1;
+} finally {
+  await disconnectMongo().catch((error) => logError("extract:disconnect", error));
 }

@@ -1,5 +1,5 @@
 import { PlaywrightFigmaNodeSource } from "@figtools/core";
-import { chromium, type Page } from "playwright";
+import { chromium, type Page, type Response } from "playwright";
 import { progress } from "./progress.js";
 
 // Figma's layers panel is virtualized: only rows currently scrolled into view
@@ -22,6 +22,53 @@ const rowSelector = (nodeId: string) =>
   `[data-testid="objects-panel"] [data-testid="${nodeId}-layers-panel-row"]`;
 
 const VIEWPORT = { width: 1600, height: 2400 };
+
+const isLoginUrl = (u: URL) =>
+  /(^|\.)figma\.com$/.test(u.hostname) && /^\/(login|signup)\b/.test(u.pathname);
+
+/** How long the layers panel may still take to appear after Figma's API rejected the session. */
+const REJECTED_SESSION_GRACE_MS = 15_000;
+
+const isRejectedApiCall = (response: Response) => {
+  if (response.status() !== 401) return false;
+  const u = new URL(response.url());
+  return /(^|\.)figma\.com$/.test(u.hostname) && u.pathname.startsWith("/api/");
+};
+
+/**
+ * Wait until the file's layers panel renders, or until Figma shows that the
+ * session is no longer valid. "login" lets the caller report `session-expired`
+ * and @figtools/core opens the sign-in browser automatically. Two ways a dead
+ * session shows up:
+ *   - Figma redirects the page to /login (status 200, not 401/403);
+ *   - the page loads (200) but Figma's own /api/ calls answer 401 and the
+ *     editor stays blank forever. That happens when Figma revokes the session
+ *     server-side while the saved cookies have not expired yet.
+ */
+export async function waitForFileOrLogin(page: Page, selector: string, timeout: number) {
+  if (isLoginUrl(new URL(page.url()))) return "login" as const;
+  const opened = page.waitForSelector(selector, { timeout }).then(() => "opened" as const);
+  // Never rejects: a timeout here should surface as the selector's timeout.
+  const never = () => new Promise<never>(() => {});
+  const login = page.waitForURL(isLoginUrl, { timeout }).then(() => "login" as const, never);
+  let onResponse: ((r: Response) => void) | undefined;
+  const rejected = new Promise<"login">((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    onResponse = (r) => {
+      if (timer || !isRejectedApiCall(r)) return;
+      // A valid session can see a stray 401; only give up if the file never opens.
+      timer = setTimeout(() => resolve("login"), REJECTED_SESSION_GRACE_MS);
+      opened.then(() => clearTimeout(timer), () => clearTimeout(timer));
+    };
+    page.on("response", onResponse);
+  });
+  opened.catch(() => {});
+  try {
+    return await Promise.race([opened, login, rejected]);
+  } finally {
+    if (onResponse) page.off("response", onResponse);
+  }
+}
 
 interface RowInfo {
   testid: string;
@@ -158,7 +205,10 @@ export class ScrollingFigmaNodeSource extends Base {
       const response = await page.goto(url, { waitUntil: "commit", timeout: 120_000 });
       if (response && (response.status() === 401 || response.status() === 403)) return { status: "session-expired" };
       if (response && response.status() === 404) return { status: "not-found-or-no-access" };
-      await page.waitForSelector('[data-testid$="-layers-panel-row"]', { timeout: 120_000 });
+      if ((await waitForFileOrLogin(page, '[data-testid$="-layers-panel-row"]', 120_000)) === "login") {
+        progress.note("Figma asked to sign in; the saved session has expired");
+        return { status: "session-expired" };
+      }
       progress.step("Figma file opened");
       return await run(page);
     } finally {

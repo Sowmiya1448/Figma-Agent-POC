@@ -1,5 +1,5 @@
 import type { Locator, Page } from "playwright";
-import { ScrollingFigmaNodeSource } from "./figma-node-source.js";
+import { ScrollingFigmaNodeSource, waitForFileOrLogin } from "./figma-node-source.js";
 import { progress } from "./progress.js";
 import { FastAssetCapturer, fastInspectionReader } from "./fast-panel.js";
 import { isWarmEnabled, withWarmPage } from "./warm-browser.js";
@@ -61,7 +61,8 @@ const ICON_MAX_SIZE = 64;
 const VECTOR_LEAF = /^(vector|line|star|polygon|arrow|union|subtract|intersect|exclude|boolean.*)$/i;
 const SHAPE_LEAF = /^(ellipse|rectangle)$/i;
 const CONTAINER = /^(frame|group|instance|component|component set|auto layout|section)$/i;
-const IMAGE = /^image$/i;
+// Video/GIF layers export as a PNG of their current frame, like images.
+const IMAGE = /^(image|video|gif)$/i;
 
 /** ok = made only of vector shapes; hasVector = at least one real path (not just circles/boxes). */
 function vectorOnly(node: ReadNodeResult): { ok: boolean; hasVector: boolean } {
@@ -87,7 +88,7 @@ function isIconRoot(node: ReadNodeResult) {
 }
 
 /** Outermost icons and every image layer, in document order. */
-export function findAssetTargets(root: ReadNodeResult) {
+function findAssetTargets(root: ReadNodeResult) {
   const targets: { node: ReadNodeResult; kind: "png" | "svg" }[] = [];
   const walk = (node: ReadNodeResult) => {
     if (IMAGE.test(String(node.type ?? ""))) {
@@ -322,13 +323,18 @@ export class FastFigmaNodeSource extends ScrollingFigmaNodeSource {
       if (response && (response.status() === 401 || response.status() === 403)) return { status: "session-expired" };
       if (response && response.status() === 404) return { status: "not-found-or-no-access" };
       const layers = '[data-testid$="-layers-panel-row"]';
+      let state: "opened" | "login";
       try {
-        await page.waitForSelector(layers, { timeout: 90_000 });
+        state = await waitForFileOrLogin(page, layers, 90_000);
       } catch {
         // Figma occasionally stalls on a blank page; a reload in the same tab is cheaper than failing.
         progress.note("Figma file did not open within 90s; reloading once");
         await page.reload({ waitUntil: "commit", timeout: 120_000 });
-        await page.waitForSelector(layers, { timeout: 120_000 });
+        state = await waitForFileOrLogin(page, layers, 120_000);
+      }
+      if (state === "login") {
+        progress.note("Figma asked to sign in; the saved session has expired");
+        return { status: "session-expired" };
       }
       progress.step("Figma file opened");
       return run(page);
@@ -380,6 +386,36 @@ export class FastFigmaNodeSource extends ScrollingFigmaNodeSource {
     return super.readSelectedNodeData(page, row, reader, ...rest);
   }
 
+  /**
+   * The layers panel is virtualized: selecting a row can make Figma re-render or
+   * scroll the list, so the row we clicked may no longer be in the DOM when its
+   * name is read (the library then waits 30 s and the whole extraction fails).
+   * Bring the row back and retry once; if it still fails, skip just this layer.
+   */
+  private async readSelectedWithRetry(
+    page: Page,
+    nodeId: string,
+    row: Locator,
+    reader: Reader,
+    assetReader: unknown,
+    request: unknown
+  ): Promise<{ type?: string } | null> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let current = row;
+      if (attempt > 0 || (await row.count()) === 0) {
+        const again = await this.selectRow(page, nodeId);
+        if (!again) break;
+        current = again;
+      }
+      try {
+        return (await this.readSelectedNodeData(page, current, reader, assetReader, request)) as { type?: string };
+      } catch (error) {
+        if (attempt > 0) progress.note(`skipped layer ${nodeId}: ${(error as Error).message.split("\n", 1)[0]}`);
+      }
+    }
+    return null;
+  }
+
   async readNode(page: Page, nodeId: string, libraryReader: Reader, _assetReader: unknown, request: unknown): Promise<unknown> {
     this.capturer ??= new FastAssetCapturer();
     if (!this.fastReader || (this.fastReader.source !== libraryReader && this.fastReader.reader !== libraryReader)) {
@@ -395,7 +431,8 @@ export class FastFigmaNodeSource extends ScrollingFigmaNodeSource {
     const tSelect = Date.now() - t;
     t = Date.now();
 
-    const data = (await this.readSelectedNodeData(page, row, reader, assetReader, noAssets)) as { type?: string };
+    const data = await this.readSelectedWithRetry(page, nodeId, row, reader, assetReader, noAssets);
+    if (!data) return null;
     const tRead = Date.now() - t;
     this.stats.nodes++;
     progress.tick();
